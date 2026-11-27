@@ -5,6 +5,7 @@
 # Disclaimer
 
 **This Repository is only meant for user using arch or arch based Distro**
+
 Dashboard panel inspired from [Caelestia](https://github.com/caelestia-dots/shell)
 
 # Installation
