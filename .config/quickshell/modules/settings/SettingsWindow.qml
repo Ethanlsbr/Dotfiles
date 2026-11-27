@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
+import qs.common.ui
 import qs.modules.account
 import qs.modules.appearance
 import qs.modules.apps
@@ -39,8 +40,42 @@ FloatingWindow {
 
     visible: false
 
-    function show() { visible = true }
+    function show() { searchField.text = ""; visible = true }
     function hide() { visible = false }
+
+    // ── Search ───────────────────────────────────────────────────────────
+    readonly property bool searching: searchField.text.trim() !== ""
+    readonly property var  searchResults: SettingsService.search(searchField.text)
+    property int searchIndex: 0
+    function viewLabel(r) {
+        return { theme: "Theme", size: "Shell size", bar: "Bar", dashboard: "Dashboard",
+                 defaults: "Default apps", installed: "Installed apps" }[r.view] || r.view
+    }
+    function openResult(r) {
+        if (!r) return
+        searchField.text = ""
+        SettingsService.openSettings(r.pane, r.view || "")
+        content.forceActiveFocus()
+    }
+    // Keys inside the field: ↑/↓ pick a result, Enter opens it, Esc clears
+    // (a second Esc leaves the field; the window only closes from outside it).
+    function _searchKey(e) {
+        const n = searchResults.length
+        if (e.key === Qt.Key_Down) {
+            if (n) searchIndex = (searchIndex + 1) % n
+            e.accepted = true
+        } else if (e.key === Qt.Key_Up) {
+            if (n) searchIndex = (searchIndex - 1 + n) % n
+            e.accepted = true
+        } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+            openResult(searchResults[searchIndex])
+            e.accepted = true
+        } else if (e.key === Qt.Key_Escape) {
+            if (searchField.text) searchField.text = ""
+            else                  content.forceActiveFocus()
+            e.accepted = true
+        }
+    }
 
     // WM close → tell the shell, don't just vanish (keeps state in sync)
     onVisibleChanged: if (!visible) window.closeRequested()
@@ -76,6 +111,64 @@ FloatingWindow {
         transformOrigin: Item.TopLeft
         focus: true
         Keys.onEscapePressed: window.closeRequested()
+        // Ctrl+F (or /) jumps to the settings search from anywhere in the window.
+        Keys.onPressed: e => {
+            if ((e.key === Qt.Key_F && (e.modifiers & Qt.ControlModifier))
+                    || (e.key === Qt.Key_Slash && !searchField.textInput.activeFocus)) {
+                searchField.textInput.forceActiveFocus()
+                searchField.textInput.selectAll()
+                e.accepted = true
+            }
+        }
+
+        // ── Top bar (right of the nav rail): pane title (titleRow, below),
+        // then the settings search filling the rest, then close ──────────
+        Item {
+            id: topBar
+            anchors { left: navRail.right; right: parent.right; top: parent.top }
+            height: 70
+
+            UiTextField {
+                id: searchField
+                theme: window.theme
+                // Starts right after the title (titleRow is centred in this bar).
+                anchors { left: parent.left; leftMargin: titleRow.x + titleRow.width + 20 - topBar.x
+                          right: closeBtn.left; rightMargin: 12
+                          verticalCenter: parent.verticalCenter }
+                height: 40
+                icon: ""
+                placeholder: "Find a setting  (Ctrl+F)"
+                onTextChanged: window.searchIndex = 0
+                Component.onCompleted: textInput.Keys.pressed.connect(e => window._searchKey(e))
+            }
+
+            Rectangle {
+                id: closeBtn
+                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                width: 30; height: 30
+                radius: 15
+                color: closeHover.hovered ? window.theme.error : window.theme.chip
+                border.color: window.theme.sep
+                border.width: 1
+
+                HoverHandler { id: closeHover }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "✕"
+                    color: window.theme.fg
+                    font.family: window.theme.ff
+                    font.bold: true
+                    font.pixelSize: window.theme.fs
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: window.closeRequested()
+                }
+            }
+        }
 
         // ── Nav rail ──────────────────────────────────────────────────────
         Rectangle {
@@ -257,7 +350,8 @@ FloatingWindow {
         // Panes with sub-pages expose `canGoBack` + `goBack()`; the arrow
         // beside the title returns to the pane's main page.
         Row {
-            anchors { left: navRail.right; leftMargin: 28; top: parent.top; topMargin: 20 }
+            id: titleRow
+            anchors { left: navRail.right; leftMargin: 28; verticalCenter: topBar.verticalCenter }
             spacing: 12
 
             Rectangle {
@@ -305,34 +399,12 @@ FloatingWindow {
                 font.family: window.theme.ff
                 font.bold: true
                 font.pixelSize: window.theme.fs + 12
-            }
-        }
-
-        // ── In-app close button ──────────────────────────────────────────
-        Rectangle {
-            id: closeBtn
-            anchors { right: parent.right; top: parent.top; margins: 14 }
-            width: 30; height: 30
-            radius: 15
-            color: closeHover.hovered ? window.theme.error : window.theme.chip
-            border.color: window.theme.sep
-            border.width: 1
-
-            HoverHandler { id: closeHover }
-
-            Text {
-                anchors.centerIn: parent
-                text: "✕"
-                color: window.theme.fg
-                font.family: window.theme.ff
-                font.bold: true
-                font.pixelSize: window.theme.fs
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: window.closeRequested()
+                // Leave the search field its room on narrow windows.
+                width: Math.min(implicitWidth,
+                                // keep ≥ 200px for the search + 30 close + gaps
+                                topBar.width - 28 - (backBtn.visible ? backBtn.width + titleRow.spacing : 0)
+                                - 20 - 200 - 12 - 30 - 14)
+                elide: Text.ElideRight
             }
         }
 
@@ -345,7 +417,7 @@ FloatingWindow {
             anchors {
                 left: navRail.right;  leftMargin: 28
                 right: parent.right;  rightMargin: 22
-                top: parent.top;      topMargin: 70
+                top: topBar.bottom
                 bottom: parent.bottom; bottomMargin: 20
             }
             sourceComponent: window.activePane === "profile"   ? profileComp
@@ -372,5 +444,118 @@ FloatingWindow {
         Component { id: monitorComp;   MonitorSettings   { theme: window.theme } }
         Component { id: appsComp;      AppSettings       { theme: window.theme } }
         Component { id: systemComp;    SystemSettings    { theme: window.theme } }
+
+        // ── Search results ───────────────────────────────────────────────
+        // Clicking anywhere outside the field and the list closes the
+        // results; the click still goes through to what's underneath.
+        MouseArea {
+            anchors.fill: parent
+            z: 90
+            visible: window.searching
+            onPressed: mouse => {
+                const p = mapToItem(searchField, mouse.x, mouse.y)
+                if (p.x < 0 || p.y < 0 || p.x > searchField.width || p.y > searchField.height)
+                    searchField.text = ""
+                mouse.accepted = false
+            }
+        }
+        Rectangle {
+            id: results
+            z: 100
+            visible: window.searching
+            // Left-aligned under the (now full-width) field, readable width.
+            // (x/y, not anchors: the field sits inside topBar, not a sibling.)
+            x: topBar.x + searchField.x
+            y: topBar.y + searchField.y + searchField.height + 6
+            width: Math.min(searchField.width, 520)
+            height: resultsCol.implicitHeight + 12
+            radius: 12
+            color: window.theme.light ? window.theme.paper : window.theme.surface
+            border.color: window.theme.sep
+            border.width: 1
+
+            // Swallow clicks between rows.
+            MouseArea { anchors.fill: parent }
+
+            Column {
+                id: resultsCol
+                x: 6; y: 6
+                width: parent.width - 12
+                spacing: 2
+
+                Repeater {
+                    model: window.searchResults
+                    delegate: Rectangle {
+                        id: hit
+                        required property var modelData
+                        required property int index
+                        readonly property bool selected: index === window.searchIndex
+                        readonly property var info: SettingsService.paneInfo[modelData.pane] || {}
+                        width: resultsCol.width
+                        height: 48
+                        radius: 9
+                        color: selected ? Qt.rgba(window.theme.primary.r, window.theme.primary.g, window.theme.primary.b, 0.14)
+                                        : "transparent"
+
+                        HoverHandler {
+                            onHoveredChanged: if (hovered) window.searchIndex = hit.index
+                        }
+
+                        Rectangle {
+                            id: hitIcon
+                            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                            width: 32; height: 32; radius: 8
+                            color: Qt.rgba(window.theme.primary.r, window.theme.primary.g, window.theme.primary.b, 0.15)
+                            Text {
+                                anchors.centerIn: parent
+                                text: hit.info.icon || ""
+                                color: window.theme.primary
+                                font.family: window.theme.ff; font.pixelSize: window.theme.fs
+                            }
+                        }
+                        Column {
+                            anchors { left: hitIcon.right; leftMargin: 12; right: parent.right; rightMargin: 10
+                                      verticalCenter: parent.verticalCenter }
+                            spacing: 2
+                            Text {
+                                width: parent.width
+                                text: hit.modelData.title
+                                color: window.theme.fg
+                                font.family: window.theme.ff; font.bold: true
+                                font.pixelSize: window.theme.fs - 1
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                width: parent.width
+                                // Where it lives: "Appearance  ›  Theme".
+                                text: (hit.info.label || hit.modelData.pane)
+                                      + (hit.modelData.view ? "  ›  " + window.viewLabel(hit.modelData) : "")
+                                color: window.theme.txt2
+                                font.family: window.theme.ff
+                                font.pixelSize: window.theme.fs - 3
+                                elide: Text.ElideRight
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: window.openResult(hit.modelData)
+                        }
+                    }
+                }
+
+                Text {
+                    visible: window.searchResults.length === 0
+                    width: resultsCol.width
+                    height: 44
+                    leftPadding: 10
+                    verticalAlignment: Text.AlignVCenter
+                    text: "No settings match “" + searchField.text.trim() + "”"
+                    color: window.theme.txt2
+                    font.family: window.theme.ff; font.pixelSize: window.theme.fs - 2
+                    elide: Text.ElideRight
+                }
+            }
+        }
     }
 }

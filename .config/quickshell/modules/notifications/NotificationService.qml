@@ -53,8 +53,10 @@ Singleton {
     readonly property int toastCount: toastModel.count
     // Toasts not yet closing (what's actually on screen).
     property int openToastCount: 0
-    // A bar's toast panel is presenting the toasts (set by BarToastPanel).
-    property bool barToastHost: false
+    // A bar's toast panel is presenting the toasts: BarToastPanels count
+    // themselves in while they're the host.
+    property int toastHostCount: 0
+    readonly property bool barToastHost: toastHostCount > 0
     // How far that panel has opened (0..1) — the pill squares its bottom
     // corners with it, like for the hover popups.
     property real toastProgress: 0
@@ -69,7 +71,17 @@ Singleton {
     // destroyed when dismissed, possibly mid exit animation).
     function snapshot(n) {
         return n ? { appName: n.appName, summary: n.summary, body: n.body,
-                     image: n.image, appIcon: n.appIcon, urgency: n.urgency } : null
+                     image: n.image, appIcon: n.appIcon, urgency: n.urgency,
+                     time: root.receivedAt(n) } : null
+    }
+
+    // Arrival time per notification id (the daemon doesn't record one).
+    property var _times: ({})
+    function receivedAt(n) { return n ? (root._times[n.id] || null) : null }
+    // Same format as the bar clock: "Thu 26 Nov 14:32"; `compact` drops the
+    // weekday ("26 Nov 14:32") for narrow toasts.
+    function timeLabel(d, compact) {
+        return d ? Qt.formatDate(d, compact ? "dd MMM" : "ddd dd MMM") + " " + Qt.formatTime(d, "HH:mm") : ""
     }
 
     function notifGroup(n) {
@@ -141,6 +153,9 @@ Singleton {
                 n.tracked = false
                 return
             }
+            const id = n.id
+            root._times[id] = new Date()
+            n.closed.connect(() => { delete root._times[id] })
             n.tracked = true
             // Toast it (also stays tracked for the panel); the panel itself
             // only opens on hover.

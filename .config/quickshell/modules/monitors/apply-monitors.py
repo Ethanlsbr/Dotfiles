@@ -8,12 +8,29 @@ Invoked by the settings Monitor pane with a JSON array of monitor configs:
 Generates ~/.config/hypr/modules/monitors.lua using the hl.monitor() Lua API
 (required by hyprland.lua) and runs `hyprctl reload` so the change applies live.
 """
-import sys, json, os, subprocess
+import sys, json, os, re, subprocess
 
 FILE = os.path.expanduser("~/.config/hypr/modules/monitors.lua")
 
+def kept_blocks(handled):
+    """Existing hl.monitor({...}) blocks for outputs the pane didn't send
+    (unplugged screens), verbatim, so applying with an external monitor
+    disconnected doesn't forget its layout."""
+    try:
+        with open(FILE) as f:
+            text = f.read()
+    except OSError:
+        return []
+    out = []
+    for blk in re.findall(r"hl\.monitor\(\{.*?\}\)", text, re.S):
+        m = re.search(r'output\s*=\s*"([^"]*)"', blk)
+        if m and m.group(1) not in handled:
+            out += blk.splitlines() + [""]
+    return out
+
 def main():
     cfgs = json.loads(sys.argv[1]) if len(sys.argv) > 1 else []
+    handled = {str(c.get("output", "")) for c in cfgs}
     out = ["---------------------",
            "------ MONITOR ------",
            "--- (managed by Quickshell settings) ---",
@@ -41,6 +58,7 @@ def main():
                 block.append(f'    transform = {transform},')
             block += ["})", ""]
             out += block
+    out += kept_blocks(handled)
     with open(FILE, "w") as f:
         f.write("\n".join(out) + "\n")
     subprocess.run(["hyprctl", "reload"], check=False)

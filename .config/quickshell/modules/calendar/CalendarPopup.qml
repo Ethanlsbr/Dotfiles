@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.common
 import qs.common.ui
 
 // Bar popup page: month calendar (hover the clock).
@@ -58,8 +59,18 @@ Item {
         interval: 60000; repeat: true; running: true
         onTriggered: {
             const now = new Date()
-            if (now.toDateString() !== popup.today.toDateString()) popup.today = now
+            if (now.toDateString() === popup.today.toDateString()) return
+            // Showing the current month: follow into a new month at midnight.
+            const onToday = popup.viewMonth === popup.today.getMonth()
+                         && popup.viewYear  === popup.today.getFullYear()
+            popup.today = now
+            if (onToday) { popup.viewYear = now.getFullYear(); popup.viewMonth = now.getMonth() }
         }
+    }
+    // Each open starts on the current month, not wherever it was left.
+    Connections {
+        target: PopupService
+        function onClockPopupOpenChanged() { if (PopupService.clockPopupOpen) popup.resetToToday() }
     }
 
     Column {

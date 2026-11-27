@@ -217,7 +217,8 @@ Item {
                                 if (!d?.isPresent) return "Desktop"
                                 if (d.state === UPowerDeviceState.FullyCharged) return "Full"
                                 const t = UPower.onBattery ? d.timeToEmpty : d.timeToFull
-                                if (t <= 0) return UPower.onBattery ? "On battery" : "Charging"
+                                if (t <= 0) return UPower.onBattery ? "On battery"
+                                                 : d.state === UPowerDeviceState.Charging ? "Charging" : "Not charging"
                                 const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60)
                                 return (h > 0 ? h + "h " : "") + m + "m"
                             }

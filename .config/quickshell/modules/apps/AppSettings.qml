@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Widgets
 import qs.common.ui
 import qs.modules.icons
+import qs.modules.settings
 
 // Settings pane: opens on a chooser between default apps (Windows-style:
 // one app tile per category plus a by-file-type list, each opening a
@@ -74,7 +75,16 @@ Item {
              : names.slice(0, 3).join(", ") + " and " + (names.length - 3) + " more"
     }
 
-    Component.onCompleted: AppsService.refresh()
+    // Sub-page asked for by the settings search.
+    function _takeRequestedView() {
+        const v = SettingsService.takeView("apps")
+        if (v !== null) view = v
+    }
+    Component.onCompleted: { AppsService.refresh(); _takeRequestedView() }
+    Connections {
+        target: SettingsService
+        function onViewRequestTickChanged() { pane._takeRequestedView() }
+    }
 
     UiPage {
         id: page
@@ -281,7 +291,7 @@ Item {
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(480, parent.width - 48)
-            height: Math.min(sheetHead.height + pickList.contentHeight + sheetFoot.height + 24, parent.height - 48)
+            height: Math.min(sheetHead.height + pickList.contentHeight + sheetFoot.height + 40, parent.height - 48)   // 22 top + 18 bottom margins
             radius: 16
             color: pane.theme.surface
             border.color: pane.theme.sep

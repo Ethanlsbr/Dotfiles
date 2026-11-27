@@ -60,12 +60,15 @@ PanelWindow {
     readonly property var calcResult:  calcMode ? overlay._calc(calcExpr) : null
     function _calc(expr) {
         if (!expr) return null
+        const logs = { log2: "Math.log2", log10: "Math.log10", ln: "Math.log", log: "Math.log10" }
         let e = expr
+            // Unary minus → (-1)*x so "-2^2" is -(2^2) (JS rejects -2**2).
+            // Not after "^": "2^-3" stays a valid 2**-3.
+            .replace(/(^|[(+\-*/%,])\s*-/g, "$1(-1)*")
             .replace(/\^/g, "**")
-            .replace(/\blog2\b/gi,  "Math.log2")
-            .replace(/\blog10\b/gi, "Math.log10")
-            .replace(/\bln\b/gi,    "Math.log")
-            .replace(/\blog\b/gi,   "Math.log10")
+            // One pass: a chained replace turned ln's "Math.log" into
+            // "Math.Math.log10".
+            .replace(/\b(log2|log10|ln|log)\b/gi, m => logs[m.toLowerCase()])
             .replace(/\b(sqrt|cbrt|abs|sin|cos|tan|asin|acos|atan|exp|floor|ceil|round|sign|min|max|pow)\b/gi, "Math.$1")
             .replace(/\bpi\b/gi,  "(Math.PI)")
             .replace(/\btau\b/gi, "(2*Math.PI)")
@@ -192,6 +195,7 @@ PanelWindow {
         if (!e) return
         try {
             if (typeof e.run === "function") {
+                LauncherService.skipRefocus = true                 // it opens its own window
                 e.run()                                            // shell command
             } else if (LauncherService.launcherGpuMode && e.command && e.command.length) {
                 // Launch on the dGPU; sh -c '… "$@"' keeps args intact.
@@ -199,7 +203,7 @@ PanelWindow {
             } else if (typeof e.execute === "function") {
                 e.execute()                                        // .desktop entry (default GPU)
             }
-        } catch(err) { console.log("launch failed:", err) }
+        } catch(err) { LauncherService.skipRefocus = false; console.log("launch failed:", err) }
         close()
     }
 

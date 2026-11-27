@@ -88,6 +88,7 @@ ShellRoot {
     ThemeOverlay       { theme: theme }
     PowerOverlay       { theme: theme }
     MonitorModeOverlay { theme: theme }
+    MonitorIdentifyOverlay { theme: theme }
     OsdOverlay         { theme: theme }
     NotificationToast  { theme: theme }
 

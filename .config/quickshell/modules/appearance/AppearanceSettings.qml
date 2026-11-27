@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.common.ui
 import qs.modules.dashboard
+import qs.modules.settings
 
 // Settings pane: opens on a chooser between colour theme, per-monitor shell
 // size, bar elements and the bar dashboard.
@@ -18,6 +19,16 @@ Item {
     // Back arrow beside the settings window title (SettingsWindow).
     readonly property bool canGoBack: view !== ""
     function goBack() { view = "" }
+    // Sub-page asked for by the settings search.
+    function _takeRequestedView() {
+        const v = SettingsService.takeView("appearance")
+        if (v !== null) view = v
+    }
+    Component.onCompleted: _takeRequestedView()
+    Connections {
+        target: SettingsService
+        function onViewRequestTickChanged() { pane._takeRequestedView() }
+    }
 
 
     readonly property var barSides: ["Left", "Center", "Right"]

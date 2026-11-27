@@ -1,0 +1,14 @@
+{
+ "eDP-1": {
+  "mode": "1920x1200@59.95",
+  "scale": "1",
+  "transform": "0",
+  "position": "0x0"
+ },
+ "DP-3": {
+  "mode": "3840x2160@30.00",
+  "scale": "1",
+  "transform": "0",
+  "position": "-814x-2160"
+ }
+}

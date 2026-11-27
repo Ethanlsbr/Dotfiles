@@ -111,6 +111,8 @@ Item {
     Binding {
         target: PopupService; property: "rightPopupProgress"
         when: host.hostActive
+        // A released bar must not restore its stale value over the new host's.
+        restoreMode: Binding.RestoreNone
         value: host.expanded ? Math.max(0, Math.min(1, (panelScale.xScale - 0.05) / 0.95)) : 0
     }
 

@@ -36,7 +36,10 @@ PanelWindow {
     ]
 
     property int selIndex: 0
-    function _act(id) { PowerService.powerAction(id) }
+    // Every option acts on the first press (key, Enter or click).
+    function _act(id) {
+        PowerService.powerAction(id)
+    }
     function _actByKey(k) {
         for (let i = 0; i < options.length; i++)
             if (options[i].key === k) { selIndex = i; _act(options[i].id); return true }

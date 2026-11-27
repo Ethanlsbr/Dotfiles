@@ -23,7 +23,11 @@ Flickable {
     Rectangle {
         visible: page.contentHeight > page.height
         x: page.width - 6
-        y: page.contentY + page.visibleArea.yPosition * page.height
+        // Travel over (track − thumb) so the minimum-height thumb still
+        // stops at the bottom instead of running past it.
+        readonly property real frac: page.visibleArea.heightRatio < 1
+            ? Math.max(0, Math.min(1, page.visibleArea.yPosition / (1 - page.visibleArea.heightRatio))) : 0
+        y: page.contentY + frac * (page.height - height)
         width: 4
         height: Math.max(32, page.visibleArea.heightRatio * page.height)
         radius: 2

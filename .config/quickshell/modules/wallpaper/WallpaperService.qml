@@ -56,7 +56,23 @@ Singleton {
         wallpaperThumbProc.running = false
         wallpaperThumbProc.running = true
     }
+    // Wallpaper awww is showing (first output's), for the settings grid's
+    // "applied" mark. Read at startup and after each apply.
+    property string currentWallpaper: ""
+    function refreshCurrentWallpaper() {
+        currentWallpaperProc.running = false
+        currentWallpaperProc.running = true
+    }
+    Process {
+        id: currentWallpaperProc
+        running: true
+        // ": eDP-1: 1920x1200, scale: 1, currently displaying: image: /path"
+        command: ["sh", "-c", "awww query 2>/dev/null | sed -nE 's/.*image: *(.+)$/\\1/p' | head -n 1"]
+        stdout: SplitParser { onRead: line => { if (line.trim()) root.currentWallpaper = line.trim() } }
+    }
+
     function setWallpaper(path) {
+        root.currentWallpaper = path   // optimistic; the re-query confirms
         setWallpaperProc.target = path
         setWallpaperProc.running = false
         setWallpaperProc.running = true
@@ -135,10 +151,15 @@ Singleton {
         // (hypr scripts/restore-wallpaper.sh + startup.lua).
         command: ["sh", "-c",
             "awww img --transition-type center --transition-duration 1.5 --transition-fps 60 \"$WP\" && " +
+            // Escape \ & | so filenames containing them land verbatim.
+            "esc=$(printf '%s' \"$WP\" | sed 's/[\\\\&|]/\\\\&/g') && " +
             "sed -i -E " +
-            "\"s|^([[:space:]]*path[[:space:]]*=[[:space:]]*).*/Pictures/wallpaper/.*|\\1$WP|\" " +
+            "\"s|^([[:space:]]*path[[:space:]]*=[[:space:]]*).*/Pictures/wallpaper/.*|\\1$esc|\" " +
             "\"$HYPRLOCK\""]
         // Rebuild the lockscreen's screen-sized copy now, not at lock time.
-        onExited: code => { if (code === 0) LockService.refreshWallpapers() }
+        onExited: code => {
+            if (code === 0) LockService.refreshWallpapers()
+            root.refreshCurrentWallpaper()
+        }
     }
 }

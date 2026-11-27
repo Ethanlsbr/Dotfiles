@@ -196,12 +196,20 @@ Item {
                             Text {
                                 id: appName
                                 anchors { left: nIcon.right; leftMargin: 10; top: parent.top; topMargin: 9
-                                          right: closeN.left; rightMargin: 6 }
+                                          right: nTime.left; rightMargin: 6 }
                                 text: modelData.appName || "Notification"
                                 color: popup.theme.outline
                                 font.family: popup.theme.ff
                                 font.pixelSize: popup.theme.fs - 3
                                 elide: Text.ElideRight
+                            }
+                            Text {
+                                id: nTime
+                                anchors { right: closeN.left; rightMargin: 6; verticalCenter: appName.verticalCenter }
+                                text: NotificationService.timeLabel(NotificationService.receivedAt(modelData))
+                                color: popup.theme.outline
+                                font.family: popup.theme.ff
+                                font.pixelSize: popup.theme.fs - 3
                             }
                             Text {
                                 id: summary
@@ -273,17 +281,24 @@ Item {
                     color: popup.theme.outline
                     opacity: 0.6
                     height: Math.max(28, sbTrack.height * notifFlick.visibleArea.heightRatio)
-                    y: notifFlick.visibleArea.yPosition * sbTrack.height
+                    // Travels over (track − thumb), so a minimum-height thumb
+                    // stops at the bottom. Stays bound: dragging scrolls the
+                    // list, never moves the thumb directly.
+                    y: notifFlick.visibleArea.heightRatio < 1
+                       ? Math.max(0, Math.min(1, notifFlick.visibleArea.yPosition
+                                                 / (1 - notifFlick.visibleArea.heightRatio)))
+                         * (sbTrack.height - height) : 0
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        drag.target: sbThumb
-                        drag.axis: Drag.YAxis
-                        drag.minimumY: 0
-                        drag.maximumY: sbTrack.height - sbThumb.height
-                        onPositionChanged: if (drag.active) {
-                            notifFlick.contentY = (sbThumb.y / (sbTrack.height - sbThumb.height))
+                        property real grabY: 0
+                        onPressed: mouse => grabY = mouse.y
+                        onPositionChanged: mouse => {
+                            const span = sbTrack.height - sbThumb.height
+                            if (!pressed || span <= 0) return
+                            const ty = mapToItem(sbTrack, 0, mouse.y).y - grabY
+                            notifFlick.contentY = Math.max(0, Math.min(1, ty / span))
                                 * (notifFlick.contentHeight - notifFlick.height)
                         }
                     }

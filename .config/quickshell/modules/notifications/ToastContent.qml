@@ -80,13 +80,29 @@ Item {
                   verticalCenter: parent.verticalCenter }
         spacing: 1
 
-        Text {
+        // App name, arrival date/time on the right.
+        Item {
             width: parent.width
-            text: tc.info.appName || "Notification"
-            color: tc.theme.outline
-            font.family: tc.theme.ff
-            font.pixelSize: tc.theme.fs - 3
-            elide: Text.ElideRight
+            implicitHeight: tAppName.implicitHeight
+            Text {
+                id: tAppName
+                anchors { left: parent.left; right: tTime.left; rightMargin: 6 }
+                text: tc.info.appName || "Notification"
+                color: tc.theme.outline
+                font.family: tc.theme.ff
+                font.pixelSize: tc.theme.fs - 3
+                elide: Text.ElideRight
+            }
+            Text {
+                id: tTime
+                anchors.right: parent.right
+                // Toasts are as wide as the bar pill: shorten when it's narrow
+                // so the app name keeps some room.
+                text: NotificationService.timeLabel(tc.info.time, tc.width < 320)
+                color: tc.theme.outline
+                font.family: tc.theme.ff
+                font.pixelSize: tc.theme.fs - 3
+            }
         }
         Text {
             width: parent.width

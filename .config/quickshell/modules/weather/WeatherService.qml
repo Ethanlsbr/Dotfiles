@@ -67,7 +67,8 @@ Singleton {
                     ready: true,
                     // nearest_area is wttr.in's closest *listed* place (often a
                     // neighbouring town), so prefer the name the user typed.
-                    city:        root.weatherLocation || (area?.areaName?.[0]?.value ?? ""),
+                    city:        root._typedIsName(root.weatherLocation) ? root.weatherLocation
+                                                                         : (area?.areaName?.[0]?.value ?? root.weatherLocation),
                     region:      area?.region?.[0]?.value   ?? "",
                     temp:        cur.temp_C + "°C",
                     feelsLike:   cur.FeelsLikeC + "°C",
@@ -94,6 +95,12 @@ Singleton {
     }
     // Nothing fetched yet (e.g. offline at login): retry in a minute rather
     // than showing "Loading…" until the next 15-minute refresh.
+    // A typed place name is shown as typed; coordinates, ZIP codes, airport
+    // codes and wttr.in specials (~landmark, @domain) show the resolved area.
+    function _typedIsName(loc) {
+        const s = (loc || "").trim()
+        return s !== "" && !/\d/.test(s) && !/^[~@]/.test(s) && !/^[A-Za-z]{3}$/.test(s)
+    }
     function _retryIfEmpty() { if (!root.weather.ready) weatherRetry.restart() }
     Timer { id: weatherRetry; interval: 60 * 1000; onTriggered: root.refresh() }
     // wttr.in WWO weather codes → Nerd Font weather glyphs (nf-weather-*)

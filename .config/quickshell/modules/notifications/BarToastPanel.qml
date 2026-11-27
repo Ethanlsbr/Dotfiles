@@ -49,14 +49,24 @@ Item {
         }
     }
 
-    Binding {
-        target: NotificationService; property: "barToastHost"
-        when: host.hostActive
-        value: true
+    // Host count, not a Binding per bar: with several bars, the one giving
+    // up the host role could release after the new one took it and restore
+    // a stale `false` (→ the floating toasts showed as well).
+    // _counted makes it idempotent (no double count from creation order).
+    property bool _counted: false
+    function _syncHost() {
+        if (hostActive === _counted) return
+        NotificationService.toastHostCount += hostActive ? 1 : -1
+        _counted = hostActive
     }
+    onHostActiveChanged: _syncHost()
+    Component.onCompleted: _syncHost()
+    Component.onDestruction: if (_counted) NotificationService.toastHostCount--
+    // RestoreNone: a released bar leaves the new host's value alone.
     Binding {
         target: NotificationService; property: "toastProgress"
         when: host.hostActive
+        restoreMode: Binding.RestoreNone
         value: host.expanded ? Math.max(0, Math.min(1, (panelScale.xScale - 0.05) / 0.95)) : 0
     }
 

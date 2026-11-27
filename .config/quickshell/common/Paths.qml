@@ -8,6 +8,8 @@ Singleton {
     readonly property string configDir: Quickshell.shellDir
     // Persisted settings: one small text file per setting.
     readonly property string stateDir:  configDir + "/state"
+    // Disposable caches (safe to wipe at any time).
+    readonly property string cacheDir:  (Quickshell.env("XDG_CACHE_HOME") || homeDir + "/.cache") + "/quickshell"
 
     function state(name) { return stateDir + "/" + name }
     // Filesystem path of a file bundled next to a module, from a

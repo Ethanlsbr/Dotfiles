@@ -61,7 +61,9 @@ Item {
                 desc:      m.description,
                 // Same "%.2f" refresh as hyprctl's mode list, so the current
                 // mode matches its entry (60 → "60.00").
-                mode:      m.width + "x" + m.height + "@" + m.refresh.toFixed(2),
+                // A disabled output may report no current mode (0×0).
+                mode:      m.width > 0 && m.height > 0
+                           ? m.width + "x" + m.height + "@" + m.refresh.toFixed(2) : "preferred",
                 x:         m.x,
                 y:         m.y,
                 scale:     String(m.scale),
@@ -195,6 +197,12 @@ Item {
                          ? "Drag displays to arrange them. The primary display (★) stays at the origin."
                          : (edits.count === 1 ? "1 display connected" : "No displays detected")
             actions: [
+                UiButton {
+                    theme: pane.theme
+                    icon: "\uf108"
+                    text: "Identify"
+                    onClicked: MonitorService.identify()
+                },
                 UiButton { theme: pane.theme; icon: ""; onClicked: MonitorService.refreshMonitors() }
             ]
 
@@ -242,7 +250,9 @@ Item {
                                 spacing: 2
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: box.model.output
+                                    // Same number the Identify overlay shows on that screen.
+                                    text: { pane.vizTick; const n = MonitorService.monitorNumber(box.model.output)
+                                            return (n ? n + "  " : "") + box.model.output }
                                     color: box.sel ? pane.theme.primary : pane.theme.fg
                                     font.family: pane.theme.ff; font.bold: true
                                     font.pixelSize: pane.theme.fs - 2
@@ -307,7 +317,8 @@ Item {
                     theme: pane.theme
                     kind: model.output === pane.selectedOutput ? "primary" : "secondary"
                     icon: ""
-                    text: model.output
+                    text: { pane.vizTick; const n = MonitorService.monitorNumber(model.output)
+                            return (n ? n + "  " : "") + model.output }
                     onClicked: pane.selectedOutput = model.output
                 }
             }
@@ -382,7 +393,7 @@ Item {
                     theme: pane.theme
                     icon: ""
                     title: "Resolution"
-                    subtitle: card.model.mode + " Hz"
+                    subtitle: card.model.mode === "preferred" ? "Preferred" : card.model.mode + " Hz"
                     clickable: true
                     onClicked: {
                         pane.setEdit(card.index, "modesOpen", !card.model.modesOpen)

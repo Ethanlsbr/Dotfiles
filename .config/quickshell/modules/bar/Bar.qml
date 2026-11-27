@@ -185,7 +185,8 @@ PanelWindow {
                                 id: wsLabel
                                 anchors.centerIn: parent
                                 text: modelData.id
-                                color: wsHover.hovered ? (bar.theme.light ? bar.theme.primary : "#1a110f") : bar.theme.fg
+                                // Accent on hover (the old near-black vanished on dark themes).
+                                color: wsHover.hovered ? bar.theme.primary : bar.theme.fg
                                 font.family: bar.ff
                                 font.bold: true
                                 font.pixelSize: bar.theme.fs   // 14px — matches the rest of the bar
@@ -241,9 +242,19 @@ PanelWindow {
                     if (mouse.button === Qt.LeftButton) MediaService.playerToggle()
                     else                                MediaService.playerNext()
                 }
+                // One skip per wheel notch (120): a touchpad sends a stream
+                // of small deltas, each of which used to skip a track. The
+                // cooldown keeps one swipe to one skip.
+                property real wheelAcc: 0
+                Timer { id: skipCooldown; interval: 400 }
                 onWheel: wheel => {
-                    if (wheel.angleDelta.y > 0) MediaService.playerNext()
-                    else                        MediaService.playerPrev()
+                    if (skipCooldown.running) return
+                    wheelAcc += wheel.angleDelta.y
+                    if (Math.abs(wheelAcc) < 120) return
+                    if (wheelAcc > 0) MediaService.playerNext()
+                    else              MediaService.playerPrev()
+                    wheelAcc = 0
+                    skipCooldown.restart()
                 }
             }
         }

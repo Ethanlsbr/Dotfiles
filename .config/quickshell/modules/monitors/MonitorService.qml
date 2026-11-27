@@ -25,7 +25,8 @@ Singleton {
     }
     Process {
         id: monitorQueryProc
-        command: ["hyprctl", "monitors", "-j"]
+        // `all`: disabled outputs too, so the pane can turn them back on.
+        command: ["hyprctl", "monitors", "all", "-j"]
         property string _buf: ""
         onRunningChanged: if (running) _buf = ""
         stdout: SplitParser { onRead: line => monitorQueryProc._buf += line }
@@ -55,8 +56,26 @@ Singleton {
         onExited: root.refreshMonitors()
     }
 
+    // ── Identify: big number + name on every screen for a few seconds ──
+    // Numbers follow monitorList order (same as the settings diagram).
+    property bool identifying: false
+    function identify() {
+        if ((root.monitorList || []).length === 0) root.refreshMonitors()
+        root.identifying = true
+        identifyTimer.restart()
+    }
+    function monitorNumber(name) {
+        const i = (root.monitorList || []).findIndex(m => m.name === name)
+        return i < 0 ? "" : String(i + 1)
+    }
+    Timer {
+        id: identifyTimer
+        interval: 3000
+        onTriggered: root.identifying = false
+    }
+
     // ── Presentation mode ───────────────────────────────────────────────
-    // `qs ipc call monitormode toggle|open|close|set <mode>`
+    // `qs ipc call monitormode toggle|open|close|set <mode>|identify`
     property bool monitorModeOpen: false
     function openMonitorMode()  { monitorModeOpen = true }
     function closeMonitorMode() { monitorModeOpen = false }
@@ -77,5 +96,6 @@ Singleton {
         function open()   { root.openMonitorMode()  }
         function close()  { root.closeMonitorMode() }
         function set(mode: string) { root.setMonitorMode(mode) }
+        function identify() { root.identify() }
     }
 }

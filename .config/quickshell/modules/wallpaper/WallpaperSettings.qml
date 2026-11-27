@@ -11,7 +11,8 @@ Item {
     required property var theme
 
     property string searchText:  ""
-    property string appliedPath:  ""
+    // The wallpaper actually on screen (awww), not just this session's pick.
+    readonly property string appliedPath: WallpaperService.currentWallpaper
 
     // Wallpapers newest-first, with the filename filter applied.
     readonly property var filtered: {
@@ -24,7 +25,6 @@ Item {
 
     function apply(p) {
         if (!p) return
-        pane.appliedPath = p
         WallpaperService.setWallpaper(p)
     }
 
@@ -222,21 +222,30 @@ Item {
                     id: sbThumb
                     width: parent.width
                     radius: 3
-                    color: sbDrag.active ? pane.theme.primary : pane.theme.outline
+                    color: sbDrag.pressed ? pane.theme.primary : pane.theme.outline
                     opacity: 0.7
                     height: Math.max(30, grid.height * grid.visibleArea.heightRatio)
-                    y: grid.visibleArea.yPosition * grid.height
+                    // Travels over (track − thumb), so a minimum-height thumb
+                    // stops at the bottom.
+                    y: grid.visibleArea.heightRatio < 1
+                       ? Math.max(0, Math.min(1, grid.visibleArea.yPosition
+                                                 / (1 - grid.visibleArea.heightRatio)))
+                         * (sbTrack.height - height) : 0
 
-                    DragHandler {
+                    // Drag keeps the grab point under the cursor (the old
+                    // handler re-centred the thumb on it and jittered).
+                    MouseArea {
                         id: sbDrag
-                        target: null
-                        yAxis.enabled: true
-                        onCentroidChanged: {
-                            if (!active) return
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        property real grabY: 0
+                        onPressed: mouse => grabY = mouse.y
+                        onPositionChanged: mouse => {
                             const span = sbTrack.height - sbThumb.height
-                            if (span <= 0) return
-                            const ny = Math.max(0, Math.min(span, sbThumb.y + centroid.position.y - sbThumb.height / 2))
-                            grid.contentY = (ny / span) * Math.max(0, grid.contentHeight - grid.height)
+                            if (!pressed || span <= 0) return
+                            const ty = mapToItem(sbTrack, 0, mouse.y).y - grabY
+                            grid.contentY = Math.max(0, Math.min(1, ty / span))
+                                * Math.max(0, grid.contentHeight - grid.height)
                         }
                     }
                 }

@@ -27,8 +27,12 @@ Item {
         if (!dev?.isPresent) return ""
         if (UPower.onBattery)
             return dev.timeToEmpty > 0 ? formatSeconds(dev.timeToEmpty) + " remaining" : "Calculating…"
+        // timeToFull is also 0 while estimating or held at a charge limit:
+        // go by the state, not by a zero time.
+        if (dev.state === UPowerDeviceState.FullyCharged || dev.percentage >= 0.995) return "Fully charged"
+        if (dev.state !== UPowerDeviceState.Charging) return "Not charging"
         const t = dev.timeToFull
-        return t <= 0 ? "Fully charged" : formatSeconds(t) + " until charged"
+        return t > 0 ? formatSeconds(t) + " until charged" : "Calculating…"
     }
 
     Column {

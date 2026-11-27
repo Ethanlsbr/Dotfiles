@@ -50,6 +50,8 @@ Singleton {
     function setVolumePct(pct) {
         const p = Math.max(0, Math.min(100, Math.round(pct)))
         root.volPct = p
+        // set-volume alone leaves the sink muted: unmute for real too.
+        if (p > 0 && root.volMuted) { unmuteProc.running = false; unmuteProc.running = true }
         if (p > 0) root.volMuted = false
         root._volHold = true
         volHoldTimer.restart()
@@ -76,6 +78,7 @@ Singleton {
     function setMicVolumePct(pct) {
         const p = Math.max(0, Math.min(100, Math.round(pct)))
         root.micPct = p
+        if (p > 0 && root.micMuted) { micUnmuteProc.running = false; micUnmuteProc.running = true }
         if (p > 0) root.micMuted = false
         root._micHold = true
         micHoldTimer.restart()
@@ -136,11 +139,24 @@ Singleton {
             setVolProc.running   = true
         }
     }
-    // Release the hold shortly after the last interaction.
+    // Release the hold shortly after the last interaction, then re-read:
+    // updates that arrived during the hold were dropped.
     Timer {
         id: volHoldTimer
         interval: 450; repeat: false
-        onTriggered: root._volHold = false
+        onTriggered: {
+            root._volHold = false
+            volQueryProc.running = false
+            volQueryProc.running = true
+        }
+    }
+    Process {
+        id: unmuteProc
+        command: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"]
+    }
+    Process {
+        id: micUnmuteProc
+        command: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "0"]
     }
 
     // setpriv: ends with the shell even if it crashes (no orphan).
@@ -218,7 +234,7 @@ Singleton {
     Timer {
         id: micHoldTimer
         interval: 450; repeat: false
-        onTriggered: root._micHold = false
+        onTriggered: { root._micHold = false; root.refreshMicVolume() }
     }
     Process {
         id: setMicProc

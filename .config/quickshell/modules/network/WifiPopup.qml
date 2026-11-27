@@ -41,7 +41,7 @@ Item {
             title: "Wi-Fi"
             subtitle: !NetworkService.wifiEnabled ? "Off"
                     : popup.activeSsid ? popup.activeSsid
-                    : NetworkService.wifiList.length + " networks"
+                    : NetworkService.wifiList.length + (NetworkService.wifiList.length === 1 ? " network" : " networks")
 
             // Rescan (spins while scanning).
             Rectangle {
@@ -120,8 +120,16 @@ Item {
                                        : connecting       ? "  ·  Connecting…" : "")
                             onClicked: {
                                 if (connecting) return
-                                if (modelData.active) NetworkService.disconnectWifi()
-                                else                  NetworkService.connectWifi(modelData.ssid, modelData.secure, "overlay")
+                                if (modelData.active) { NetworkService.disconnectWifi(); return }
+                                if (modelData.enterprise) {
+                                    // 802.1X needs identity + EAP fields: the
+                                    // settings pane has that form, this popup doesn't.
+                                    PopupService.wifiPopupOpen = false
+                                    SettingsService.openSettings("wifi")
+                                    NetworkService.connectWifi(modelData.ssid, modelData.secure, "settings", true)
+                                } else {
+                                    NetworkService.connectWifi(modelData.ssid, modelData.secure, "overlay")
+                                }
                             }
                             Text {
                                 visible: netRow.modelData.secure

@@ -14,6 +14,10 @@ PanelWindow {
 
     readonly property bool _open: KeybindsService.keybindsOpen
     visible: pop.shown
+    // Input-transparent through the close animation, like the other
+    // overlays (it swallowed clicks for ~200 ms).
+    mask: _open ? null : noInput
+    Region { id: noInput }
     // Grab the keyboard while open so Esc works; released the moment _open
     // flips, so the exit animation still plays.
     WlrLayershell.keyboardFocus: _open ? WlrKeyboardFocus.Exclusive
@@ -223,17 +227,24 @@ PanelWindow {
                     radius: parent.radius
                     color: overlay.theme.hi(1.6)
                     height: Math.max(28, scrollbar.height * listFlick.visibleArea.heightRatio)
-                    y: listFlick.visibleArea.yPosition * scrollbar.height
+                    // Travels over (track − thumb), so a minimum-height thumb
+                    // stops at the bottom. Stays bound: dragging scrolls the
+                    // list, never moves the thumb directly.
+                    y: listFlick.visibleArea.heightRatio < 1
+                       ? Math.max(0, Math.min(1, listFlick.visibleArea.yPosition
+                                                 / (1 - listFlick.visibleArea.heightRatio)))
+                         * (scrollbar.height - height) : 0
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        drag.target: thumb
-                        drag.axis: Drag.YAxis
-                        drag.minimumY: 0
-                        drag.maximumY: scrollbar.height - thumb.height
-                        onPositionChanged: if (drag.active) {
-                            listFlick.contentY = (thumb.y / (scrollbar.height - thumb.height))
+                        property real grabY: 0
+                        onPressed: mouse => grabY = mouse.y
+                        onPositionChanged: mouse => {
+                            const span = scrollbar.height - thumb.height
+                            if (!pressed || span <= 0) return
+                            const ty = mapToItem(scrollbar, 0, mouse.y).y - grabY
+                            listFlick.contentY = Math.max(0, Math.min(1, ty / span))
                                 * (listFlick.contentHeight - listFlick.height)
                         }
                     }

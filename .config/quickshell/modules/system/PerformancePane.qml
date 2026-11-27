@@ -274,11 +274,13 @@ Item {
                             Sparkline {
                                 anchors.fill: parent
                                 series: SystemService.netDownHistory
+                                scaleSeries: SystemService.netUpHistory
                                 col:    pane.theme.primary
                             }
                             Sparkline {
                                 anchors.fill: parent
                                 series: SystemService.netUpHistory
+                                scaleSeries: SystemService.netDownHistory
                                 col:    pane.theme.secondary
                             }
                         }
@@ -428,6 +430,9 @@ Item {
     component Sparkline: Item {
         id: spark
         property var   series: []
+        // Also counted for the vertical scale, so overlaid graphs (down /
+        // up) share one scale instead of each filling the box.
+        property var   scaleSeries: []
         property color col:    pane.theme.primary
         property int   capacity: 30     // SystemService keeps the last 30 samples
         property int   interval: 2000   // SystemService network sampler
@@ -441,11 +446,15 @@ Item {
         }
         NumberAnimation on phase { id: scroll; from: 0; to: 1; duration: spark.interval; running: false }
 
-        function update() {
-            const s = series || []
+        function _peak() {
             let mx = 1024
-            for (let i = 0; i < s.length; i++) if (s[i] > mx) mx = s[i]
-            peak = mx
+            for (const v of (series || []))      if (v > mx) mx = v
+            for (const v of (scaleSeries || [])) if (v > mx) mx = v
+            return mx
+        }
+        onScaleSeriesChanged: peak = _peak()
+        function update() {
+            peak = _peak()
             if (live) scroll.restart()
             else { scroll.stop(); phase = 1 }
             sparkCanvas.requestPaint()

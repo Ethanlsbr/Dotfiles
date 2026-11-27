@@ -23,7 +23,15 @@ Singleton {
         if (launcherOpen && launcherGpuMode) launcherOpen = false
         else                                 openGpuLauncher()
     }
-    onLauncherOpenChanged: if (!launcherOpen) FocusService.refocusLastWindow()
+    // Set by the launcher when a `>` command opens something of its own
+    // (settings, task manager, another overlay): the 320 ms refocus would
+    // otherwise pull the keyboard back to the previous app.
+    property bool skipRefocus: false
+    onLauncherOpenChanged: {
+        if (launcherOpen) return
+        if (skipRefocus) skipRefocus = false
+        else             FocusService.refocusLastWindow()
+    }
 
     // External control: `qs ipc call launcher toggle|open|close`
     IpcHandler {

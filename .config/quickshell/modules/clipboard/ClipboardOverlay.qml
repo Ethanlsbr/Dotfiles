@@ -36,6 +36,8 @@ PanelWindow {
     readonly property int topOffset:      140
     readonly property int searchHeight:   64
     readonly property int rowHeight:      54
+    readonly property int imageRowHeight: 112
+    readonly property int thumbHeight:    96
     readonly property int maxVisibleRows: 8
 
     property string searchText:    ""
@@ -48,6 +50,8 @@ PanelWindow {
         return list.filter(e => (e.preview || "").toLowerCase().includes(q))
     }
     readonly property bool hasResults: filtered.length > 0
+
+    function heightFor(e) { return e && e.image ? imageRowHeight : rowHeight }
 
     // Back to the first row without the highlight gliding up to it.
     property bool _snapHighlight: false
@@ -189,8 +193,8 @@ PanelWindow {
             border.width: 1
 
             readonly property int contentHeight: overlay.hasResults
-                ? Math.min(overlay.filtered.length, overlay.maxVisibleRows)
-                  * (overlay.rowHeight + listView.spacing)
+                ? overlay.filtered.slice(0, overlay.maxVisibleRows)
+                      .reduce((h, e) => h + overlay.heightFor(e) + listView.spacing, 0)
                 : 56
             height: contentHeight + 12
 
@@ -234,8 +238,12 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     width:  ListView.view.width
-                    height: overlay.rowHeight
+                    height: overlay.heightFor(modelData)
                     radius: 10
+
+                    readonly property bool isImage: modelData?.image ?? false
+                    readonly property string thumbPath:
+                        isImage ? (ClipboardService.thumbs[modelData.id] ?? "") : ""
                     color: index !== overlay.selectedIndex && rowHover.hovered
                            ? overlay.theme.surface
                            : "transparent"
@@ -260,9 +268,67 @@ PanelWindow {
                             width: 56
                             elide: Text.ElideRight
                         }
+                        // Image entry: thumbnail + format / dimensions / size.
+                        Rectangle {
+                            id: thumbFrame
+                            visible: row.isImage
+                            anchors.verticalCenter: parent.verticalCenter
+                            readonly property real aspect: row.isImage && row.modelData.imgHeight > 0
+                                ? row.modelData.imgWidth / row.modelData.imgHeight : 1
+                            height: overlay.thumbHeight
+                            width:  Math.max(48, Math.min(300, height * aspect))
+                            radius: 8
+                            color:  overlay.theme.surface
+                            border.color: overlay.theme.sep
+                            border.width: 1
+
+                            Image {
+                                id: thumb
+                                anchors { fill: parent; margins: 1 }
+                                source: row.thumbPath ? "file://" + row.thumbPath : ""
+                                sourceSize.height: overlay.thumbHeight * 2
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                cache: false
+                                smooth: true
+                                mipmap: true
+                            }
+                            Text {
+                                visible: thumb.status !== Image.Ready
+                                anchors.centerIn: parent
+                                text: thumb.status === Image.Error ? "\uf1c5" : "\uf03e"
+                                color: overlay.theme.outline
+                                font.family: overlay.ff
+                                font.pixelSize: 24
+                            }
+                        }
+                        Column {
+                            visible: row.isImage
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+                            Text {
+                                text: (row.modelData?.format ?? "").toUpperCase() + " image"
+                                color: overlay.theme.fg
+                                font.family: overlay.ff
+                                font.bold: true
+                                font.pixelSize: 14
+                            }
+                            Text {
+                                text: row.isImage
+                                      ? row.modelData.imgWidth + " × " + row.modelData.imgHeight
+                                        + "  ·  " + row.modelData.size
+                                      : ""
+                                color: overlay.theme.outline
+                                font.family: overlay.ff
+                                font.pixelSize: 12
+                            }
+                        }
+
                         Text {
+                            visible: !row.isImage
                             anchors.verticalCenter: parent.verticalCenter
                             text: row.modelData?.preview ?? ""
+                            textFormat: Text.PlainText
                             color: overlay.theme.fg
                             font.family: overlay.ff
                             font.bold: true

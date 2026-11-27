@@ -127,6 +127,9 @@ Singleton {
             onRead: _ => {
                 netStatusProc.running = false
                 netStatusProc.running = true
+                // Radio toggled outside the shell (Fn key, nmcli, rfkill)
+                // shows up as device state events: re-read it.
+                wifiEnabledDebounce.restart()
                 // Coalesce nmcli's switch-time event burst into one refresh.
                 if (PopupService.wifiPopupOpen || SettingsService.settingsOpen) wifiRefreshDebounce.restart()
             }
@@ -137,6 +140,11 @@ Singleton {
         id: wifiRefreshDebounce
         interval: 600; repeat: false
         onTriggered: root._refreshWifiNow()
+    }
+    Timer {
+        id: wifiEnabledDebounce
+        interval: 300; repeat: false
+        onTriggered: { wifiEnabledProc.running = false; wifiEnabledProc.running = true }
     }
     Timer {
         id: nmcliMonitorRestartTimer
@@ -220,7 +228,9 @@ Singleton {
     }
 
     // ── Connect: open networks + secured-with-saved-profile ──────────────
-    // Secured: try the saved profile first; on failure fall back to a prompt.
+    // Secured: try the saved profile first. Only a secrets failure (wrong
+    // or missing password) drops it and falls back to a prompt; any other
+    // failure (out of range, timeout, DHCP) keeps the profile and reports.
     Process {
         id: wifiTryConnectProc
         property string targetSsid: ""
@@ -228,9 +238,14 @@ Singleton {
         command: ["sh", "-c",
             "if [ \"$SEC\" = \"1\" ]; then " +
             "  if nmcli -t -f connection.id connection show id \"$SSID\" >/dev/null 2>&1; then " +
-            "    if ! nmcli connection up id \"$SSID\" 2>/dev/null; then " +
-            "      nmcli connection delete id \"$SSID\" 2>/dev/null; " +
-            "      echo NEEDS_PASSWORD; " +
+            "    if ! out=$(nmcli connection up id \"$SSID\" 2>&1); then " +
+            "      if printf '%s' \"$out\" | grep -qi 'secret'; then " +
+            "        nmcli connection delete id \"$SSID\" >/dev/null 2>&1; " +
+            "        echo NEEDS_PASSWORD; " +
+            "      else " +
+            "        echo \"FAILED:$(printf '%s' \"$out\" | grep -v '^[[:space:]]*$' | tail -n 1)\"; " +
+            "        exit 1; " +
+            "      fi; " +
             "    fi; " +
             "  else " +
             "    echo NEEDS_PASSWORD; " +
@@ -249,6 +264,11 @@ Singleton {
                     root.wifiPasswordSsid   = wifiTryConnectProc.targetSsid
                     root.wifiPasswordError  = ""
                     root.wifiPasswordOpen   = true
+                } else if (line.indexOf("FAILED:") === 0) {
+                    const why = line.slice(7).replace(/^Error:\s*/, "").trim()
+                    Quickshell.execDetached(["notify-send", "-a", "Wi-Fi", "-i", "network-wireless",
+                        "Couldn't connect to " + wifiTryConnectProc.targetSsid,
+                        (why || "Connection failed") + "\nThe saved network was kept."])
                 }
             }
         }
@@ -263,8 +283,13 @@ Singleton {
         id: wifiPwConnectProc
         property string targetSsid: ""
         property string targetPw: ""
-        command: ["nmcli", "device", "wifi", "connect", targetSsid, "password", targetPw]
+        // Password via the environment (owner-only /proc/<pid>/environ) piped
+        // to nmcli's --ask prompt by the printf builtin — never on a command
+        // line, which any user can read with `ps`.
+        environment: ({ SSID: targetSsid, PW: targetPw })
+        command: ["sh", "-c", "printf '%s\\n' \"$PW\" | nmcli --ask device wifi connect \"$SSID\""]
         onExited: (code) => {
+            wifiPwConnectProc.targetPw = ""
             root.wifiConnecting = false
             if (code === 0) {
                 root.wifiPasswordOpen   = false

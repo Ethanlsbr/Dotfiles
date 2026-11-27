@@ -20,13 +20,15 @@ Singleton {
         id: mediaProc
         command: ["setpriv", "--pdeathsig", "TERM", "--",
                   "playerctl", "-p", "spotify", "metadata", "--follow",
-                  "--format", "{{status}}|||{{artist}} - {{title}}"]
+                  "--format", "{{status}}|||{{artist}}|||{{title}}"]
         stdout: SplitParser {
             onRead: line => {
-                var sep    = line.indexOf("|||")
-                if (sep < 0) { root.mediaText = ""; return }
-                var status = line.substring(0, sep).trim()
-                var track  = line.substring(sep + 3).trim()
+                const f = line.split("|||")
+                if (f.length < 3) { root.mediaText = ""; return }
+                const status = f[0].trim()
+                // Joined here so an empty artist (podcasts, ads) doesn't
+                // leave a dangling " - ".
+                const track  = [f[1].trim(), f.slice(2).join("|||").trim()].filter(s => s).join(" - ")
                 root.mediaText = (status === "Playing" || status === "Paused") ? track : ""
             }
         }
