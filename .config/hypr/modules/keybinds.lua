@@ -9,7 +9,9 @@ local media         = scriptDir .. "/media_ctl.sh"
 local toggleShell   = scriptDir .. "/quickshell_toggle.sh"
 local reloadShell   = scriptDir .. "/reload_quickshell.sh"
 local logout        = "killall -9 wlogout || wlogout"
-local screenshot    = "hyprshot -m region -o ~/Pictures/Screenshots"
+local screenshot    = "qs ipc call screenshot toggle"
+local quickShot     = "qs ipc call screenshot shot region"
+local screenRecord  = "qs ipc call screenshot record screen"
 local terminal      = "kitty"
 local fileManager   = "nautilus"
 local browser       = "zen-browser"
@@ -18,6 +20,8 @@ local browser       = "zen-browser"
 -- Screenshots
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(screenshot))
 hl.bind("Print", hl.dsp.exec_cmd(screenshot))
+hl.bind("SHIFT + Print", hl.dsp.exec_cmd(quickShot))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(screenRecord))
 
 -- Applications
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
@@ -52,6 +56,7 @@ hl.bind(mainMod .. " + C", hl.dsp.window.close())
 hl.bind(mainMod .. " + S", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo({ action = "toggle" }))
+-- hl.bind(mainMod .. " + SHIFT + right", hl.dsp.window.resize)ma
 
 -- Resizing Window
 hl.bind(mainMod .. " + SHIFT + right", hl.dsp.window.resize({ x = 50, y = 0, relative = true}), { repeating = true })

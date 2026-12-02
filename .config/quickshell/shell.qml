@@ -20,6 +20,7 @@ import qs.modules.network
 import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.power
+import qs.modules.screenshot
 import qs.modules.settings
 import qs.modules.system
 import qs.modules.taskmanager
@@ -41,7 +42,7 @@ ShellRoot {
         DashboardService, FocusService, IconService, KeybindsService,
         LauncherService, LockService, MediaService, MonitorService, NetworkService,
         NotificationService, OsdService, PopupService, PowerService,
-        SettingsService, SystemService, TaskManagerService, WallpaperService,
+        ScreenshotService, SettingsService, SystemService, TaskManagerService, WallpaperService,
         WeatherService
     ]
 
@@ -87,6 +88,7 @@ ShellRoot {
     KeybindsOverlay    { theme: theme }
     ThemeOverlay       { theme: theme }
     PowerOverlay       { theme: theme }
+    ScreenshotOverlay  { theme: theme }
     MonitorModeOverlay { theme: theme }
     MonitorIdentifyOverlay { theme: theme }
     OsdOverlay         { theme: theme }

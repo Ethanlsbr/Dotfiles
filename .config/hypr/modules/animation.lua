@@ -21,10 +21,15 @@ hl.animation({ leaf = "windows",        enabled = true, speed = 5, bezier = "bou
 hl.animation({ leaf = "layers",         enabled = true, speed = 6.9, bezier = "easeOut", style = "slide"})
 
 
--- Layer Rule for Animation
 hl.layer_rule({
     name    = "no-anim-quickshell",
     match   = { namespace = "^quickshell$" },
+    no_anim = true,
+})
+
+hl.layer_rule({
+    name    = "no-anim-quickshell-screenshot",
+    match   = { namespace = "^quickshell:screenshot$" },
     no_anim = true,
 })
 

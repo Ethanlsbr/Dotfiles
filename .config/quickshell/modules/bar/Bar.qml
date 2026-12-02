@@ -14,6 +14,7 @@ import qs.modules.launcher
 import qs.modules.media
 import qs.modules.network
 import qs.modules.notifications
+import qs.modules.screenshot
 import qs.modules.settings
 
 PanelWindow {
@@ -263,8 +264,9 @@ PanelWindow {
         Rectangle {
             id: rightPill
             // Gone entirely when every right-side element is switched off.
-            visible: ["bluetooth", "volume", "battery", "network", "clock", "notifs"]
-                     .some(k => BarService.isShown(k))
+            visible: ScreenshotService.recording
+                     || ["bluetooth", "volume", "battery", "network", "clock", "notifs"]
+                        .some(k => BarService.isShown(k))
             anchors {
                 right: parent.right; rightMargin: 10
                 top: parent.top;     topMargin: bar.theme.sc(5)
@@ -299,6 +301,43 @@ PanelWindow {
                 // Pill end padding (modules add 10px each side), so the
                 // ends stay even whichever modules are shown.
                 Item { implicitWidth: bar.theme.sc(5) }
+
+                // ── Screen recording (only while recording; click stops) ──
+                Item {
+                    visible: ScreenshotService.recording
+                    Layout.fillHeight: true
+                    implicitWidth:  recRow.implicitWidth + bar.theme.sc(20)
+                    implicitHeight: recRow.implicitHeight
+
+                    Row {
+                        id: recRow
+                        anchors.centerIn: parent
+                        spacing: bar.theme.sc(6)
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: bar.theme.sc(9); height: width; radius: width / 2
+                            color: bar.theme.error
+                            SequentialAnimation on opacity {
+                                running: ScreenshotService.recording; loops: Animation.Infinite
+                                NumberAnimation { to: 0.3; duration: 700 }
+                                NumberAnimation { to: 1;   duration: 700 }
+                            }
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: ScreenshotService.recClock
+                            color: bar.theme.error
+                            font.family: bar.ff; font.bold: true; font.pixelSize: bar.theme.fs
+                        }
+                    }
+
+                    TopHit {
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: ScreenshotService.stopRecording()
+                        }
+                    }
+                }
 
                 // ── Bluetooth (native Quickshell.Bluetooth) ──
                 Text {

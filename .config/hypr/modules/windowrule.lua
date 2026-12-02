@@ -100,6 +100,7 @@ hl.window_rule ({
 --     },
 --     opacity = "0.8 0.8"
 -- })
+
 hl.window_rule({
     name = "Quickshell uninstall terminal floating",
     match = {
@@ -107,4 +108,14 @@ hl.window_rule({
     },
     float = true,
     size = { 900, 550 }
+})
+
+hl.window_rule({
+    name = "Zen little window",
+    match = {
+        class = "zen",
+        initial_title = "Little Zen"
+    },
+    float = true,
+    size = { 1300, 800 }
 })

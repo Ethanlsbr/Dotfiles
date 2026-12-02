@@ -9,11 +9,12 @@ hl.config({
 
     input = {
         kb_layout  = "fr",
-        kb_options = "caps:shiftlock",
+        -- kb_options = "caps:shiftlock",
         repeat_rate = 40,
         repeat_delay = 375,
         follow_mouse = 1,
-        sensitivity = 0,
+        sensitivity = 0.75,
+        accel_profile = "flat",
         float_switch_override_focus = 0,
         touchpad = {
             natural_scroll = true,
@@ -21,6 +22,10 @@ hl.config({
             -- tap_to_click = true,
             -- clickfinger_behavior = false,
         },
+    },
+
+    cursor = {
+        no_warps = true,
     },
 
     general = {
